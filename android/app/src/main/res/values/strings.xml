@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Carnet</string>
+    <string name="title_activity_main">Carnet</string>
+    <string name="package_name">local.carnet.app</string>
+    <string name="custom_url_scheme">local.carnet.app</string>
+    <string name="shortcut_quick_short">Rappel rapide</string>
+    <string name="shortcut_quick_long">Nouveau rappel rapide</string>
+</resources>

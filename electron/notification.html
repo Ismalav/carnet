@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<title>Rappel Carnet</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #37352f; --muted: #787774; --border: rgba(55,53,47,.12);
+    --btn: rgba(55,53,47,.06); --btn-h: rgba(55,53,47,.12); --accent: #2383e2;
+  }
+  .dark {
+    --bg: #252525; --fg: #e6e6e4; --muted: #9b9a97; --border: rgba(255,255,255,.1);
+    --btn: rgba(255,255,255,.07); --btn-h: rgba(255,255,255,.14);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  body { padding: 10px; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--fg); }
+  .card {
+    position: relative; height: 100%; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 12px; box-shadow: 0 6px 22px rgba(0,0,0,.22), 0 1px 3px rgba(0,0,0,.12);
+    display: flex; flex-direction: column; overflow: hidden;
+    transform: translateX(110%); opacity: 0;
+    transition: transform .32s cubic-bezier(.2,.9,.3,1.15), opacity .25s;
+  }
+  .card.in { transform: none; opacity: 1; }
+  .card.out { transform: translateX(110%); opacity: 0; transition: transform .22s ease-in, opacity .22s; }
+  .bar { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent); }
+  .head { display: flex; align-items: center; gap: 6px; padding: 9px 10px 0 16px; color: var(--muted); font-size: 11.5px; }
+  .head .app { font-weight: 600; letter-spacing: .02em; }
+  .head .rel { margin-left: auto; color: var(--accent); font-weight: 600; }
+  .x { border: 0; background: none; color: var(--muted); width: 22px; height: 22px; border-radius: 5px; cursor: pointer; font-size: 15px; line-height: 1; margin-left: 4px; }
+  .x:hover { background: var(--btn-h); color: var(--fg); }
+  .main { display: flex; gap: 11px; padding: 4px 14px 0 16px; flex: 1; min-height: 0; cursor: pointer; }
+  .icon { font-size: 26px; line-height: 1; padding-top: 3px; }
+  .text { min-width: 0; }
+  .title { font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .when { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .actions { display: flex; gap: 6px; padding: 0 12px 10px 16px; }
+  .actions button {
+    flex: 1; border: 0; border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 12.5px;
+    background: var(--btn); color: var(--fg); cursor: pointer;
+  }
+  .actions button:hover { background: var(--btn-h); }
+  .actions .primary { background: var(--accent); color: #fff; }
+  .actions .primary:hover { filter: brightness(1.08); background: var(--accent); }
+  .ring { display: inline-block; transform-origin: 50% 10%; }
+  .card.in .ring { animation: ring 1.2s ease .35s 2; }
+  @keyframes ring { 0%,100%{transform:rotate(0)} 15%{transform:rotate(16deg)} 30%{transform:rotate(-14deg)} 45%{transform:rotate(10deg)} 60%{transform:rotate(-6deg)} 75%{transform:rotate(3deg)} }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="bar"></div>
+  <div class="head">
+    <span class="ring">🔔</span><span class="app">Rappel · Carnet</span>
+    <span class="rel" id="rel"></span>
+    <button class="x" id="close" title="Fermer">×</button>
+  </div>
+  <div class="main" id="main">
+    <div class="icon" id="icon"></div>
+    <div class="text">
+      <div class="title" id="title"></div>
+      <div class="when" id="when"></div>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="primary" id="open">Ouvrir</button>
+    <button id="snooze">Dans 10 min</button>
+    <button id="ok">OK</button>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let data = null;
+  let leaving = false;
+
+  function act(a) {
+    if (leaving) return;
+    leaving = true;
+    $("card").classList.remove("in");
+    $("card").classList.add("out");
+    setTimeout(() => window.carnetNotif.action(a), 220);
+  }
+  $("close").onclick = (e) => { e.stopPropagation(); act("dismiss"); };
+  $("ok").onclick = () => act("dismiss");
+  $("snooze").onclick = () => act("snooze");
+  $("open").onclick = () => act("open");
+  $("main").onclick = () => act("open");
+
+  function rel() {
+    if (!data) return;
+    const min = Math.round((data.startAt - Date.now()) / 60000);
+    let t;
+    if (min > 1440) t = "dans " + Math.round(min / 1440) + " j";
+    else if (min >= 60) t = "dans " + Math.floor(min / 60) + " h" + (min % 60 ? " " + String(min % 60).padStart(2, "0") : "");
+    else if (min > 0) t = "dans " + min + " min";
+    else if (min > -2) t = "maintenant";
+    else t = "il y a " + (-min < 60 ? -min + " min" : Math.floor(-min / 60) + " h");
+    $("rel").textContent = t;
+  }
+
+  function chime() {
+    try {
+      const ctx = new AudioContext();
+      const notes = [[880, 0], [1318.5, 0.14], [1760, 0.28]];
+      for (const [f, t] of notes) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.value = f;
+        const s = ctx.currentTime + t;
+        g.gain.setValueAtTime(0, s);
+        g.gain.linearRampToValueAtTime(0.18, s + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, s + 0.9);
+        o.connect(g).connect(ctx.destination);
+        o.start(s);
+        o.stop(s + 1);
+      }
+      setTimeout(() => ctx.close(), 1600);
+    } catch {}
+  }
+
+  window.carnetNotif.onData((d) => {
+    data = d;
+    if (d.theme === "dark") document.body.classList.add("dark");
+    $("icon").textContent = d.icon || "📅";
+    $("title").textContent = d.title || "Sans titre";
+    $("when").textContent = d.when + (d.source ? " — " + d.source : "");
+    $("when").title = $("when").textContent;
+    if (!d.pageId) $("open").style.display = "none";
+    rel();
+    setInterval(rel, 20000);
+    requestAnimationFrame(() => $("card").classList.add("in"));
+    if (d.sound) chime();
+  });
+</script>
+</body>
+</html>

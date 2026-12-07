@@ -1,0 +1,12 @@
+{
+  "appId": "local.carnet.app",
+  "appName": "Carnet",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
