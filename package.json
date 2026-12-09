@@ -1,6 +1,6 @@
 {
   "name": "carnet",
-  "version": "1.0.10",
+  "version": "1.0.12",
   "description": "Carnet - espace de notes local et synchronisé (PC + Android)",
   "main": "electron/main.cjs",
   "author": "Ismael",
@@ -14,7 +14,8 @@
     "dist:pc": "vite build && electron-builder --win",
     "dist:android": "vite build && npx cap sync android && cd android && .\\gradlew.bat assembleDebug",
     "icons": "electron scripts/make-icons.cjs",
-    "release": "node scripts/release.cjs"
+    "release": "node scripts/release.cjs",
+    "test": "vitest run"
   },
   "build": {
     "appId": "local.carnet.app",
@@ -69,6 +70,7 @@
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
+    "vitest": "^5.1.2",
     "y-indexeddb": "^9.0.12",
     "y-prosemirror": "^1.3.7",
     "y-protocols": "^1.0.7"

@@ -2621,3 +2621,240 @@ select.input {
     display: none;
   }
 }
+/* ---------- Colis ---------- */
+.parcels {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 18px 28px 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.parcels .calpage-head h1 {
+  font-size: 30px;
+}
+.side-count {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #2383e2;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+.parcel-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(35, 131, 226, 0.08);
+  border: 1px solid rgba(35, 131, 226, 0.25);
+  font-size: 14px;
+}
+.parcel-hint {
+  margin: -6px 0 0;
+}
+.parcel-add {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.parcel-add label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.parcel-add .input {
+  font-size: 14px;
+}
+.parcel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.parcel-list.done .parcel-card {
+  opacity: 0.75;
+}
+.parcel-card {
+  border: 1px solid var(--border);
+  border-left: 4px solid #2383e2;
+  border-radius: 12px;
+  padding: 12px 12px 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.parcel-card.tone-ok {
+  border-left-color: #2e9e5b;
+}
+.parcel-card.tone-go {
+  border-left-color: #e8a317;
+}
+.parcel-card.tone-bad {
+  border-left-color: #e03e3e;
+}
+.parcel-card.tone-wait {
+  border-left-color: rgba(127, 127, 127, 0.45);
+}
+.parcel-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.parcel-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+.parcel-main {
+  flex: 1;
+  min-width: 0;
+}
+.parcel-name {
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.parcel-sub .mono {
+  cursor: copy;
+}
+.parcel-badge {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(35, 131, 226, 0.12);
+  color: #2383e2;
+  white-space: nowrap;
+}
+.parcel-badge.tone-ok {
+  background: rgba(46, 158, 91, 0.14);
+  color: #2e9e5b;
+}
+.parcel-badge.tone-go {
+  background: rgba(232, 163, 23, 0.16);
+  color: #b77d06;
+}
+.parcel-badge.tone-bad {
+  background: rgba(224, 62, 62, 0.13);
+  color: #e03e3e;
+}
+.parcel-badge.tone-wait {
+  background: var(--bg-hover);
+  color: var(--text-2);
+}
+.parcel-eta {
+  font-size: 14px;
+}
+.parcel-eta .btn-text.small,
+.parcel-history-btn {
+  padding: 0 4px;
+  font-size: 13px;
+  height: auto;
+}
+.parcel-last {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13.5px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+}
+.parcel-error {
+  color: #e03e3e;
+}
+.parcel-history-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.parcel-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0 0 4px;
+  display: flex;
+  flex-direction: column;
+  font-size: 13.5px;
+}
+.parcel-timeline li {
+  display: flex;
+  gap: 10px;
+  padding: 0 0 10px;
+  position: relative;
+}
+.parcel-timeline li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 12px;
+  bottom: 0;
+  width: 2px;
+  background: var(--border);
+}
+.parcel-dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--border);
+  flex-shrink: 0;
+}
+.parcel-timeline li:first-child .parcel-dot {
+  background: #2383e2;
+}
+.parcel-done-toggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tracking-key {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.tracking-key p {
+  margin: 0;
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 800px) {
+  .parcels {
+    padding: 8px 12px 40px;
+  }
+  .parcels .calpage-head h1 {
+    font-size: 22px;
+  }
+  .parcel-top {
+    flex-wrap: wrap;
+  }
+  .parcel-main {
+    min-width: calc(100% - 120px);
+  }
+  .parcel-badge {
+    order: 5;
+    margin-left: 34px;
+  }
+}

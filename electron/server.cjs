@@ -118,22 +118,82 @@ function startServer({ dataDir, staticDir, updateDir, log = console.log }) {
   const cfg = loadConfig(dataDir);
   const dbFile = path.join(dataDir, "workspace.bin");
 
+  // --- Sauvegardes automatiques ---
+  // Au démarrage, toutes les 6 h s'il y a eu des changements, et à la fermeture.
+  // On garde les 20 plus récentes + une par jour sur 30 jours.
+  const listBackups = () => fs.readdirSync(backupDir).filter((f) => /^workspace-.*\.bin$/.test(f)).sort();
+  function pruneBackups() {
+    const all = listBackups();
+    const keep = new Set(all.slice(-20));
+    const byDay = new Map();
+    const limit = Date.now() - 30 * 86400000;
+    for (const f of all) {
+      const day = f.slice(10, 20); // workspace-AAAA-MM-JJ...
+      const t = Date.parse(day);
+      if (!isNaN(t) && t >= limit && !byDay.has(day)) byDay.set(day, f);
+    }
+    byDay.forEach((f) => keep.add(f));
+    for (const f of all) if (!keep.has(f)) fs.rmSync(path.join(backupDir, f), { force: true });
+  }
+  let lastBackup = null;
+  function writeBackup(data) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const file = path.join(backupDir, `workspace-${stamp}.bin`);
+    fs.writeFileSync(file, data);
+    lastBackup = Date.now();
+    pruneBackups();
+    return file;
+  }
+
   // --- Chargement du document ---
   const doc = new Y.Doc();
+  const tryLoad = (file) => {
+    const bytes = new Uint8Array(fs.readFileSync(file));
+    const probe = new Y.Doc();
+    Y.applyUpdate(probe, bytes); // lève une erreur si le fichier est abîmé
+    Y.applyUpdate(doc, bytes);
+    return bytes;
+  };
   if (fs.existsSync(dbFile)) {
     try {
-      Y.applyUpdate(doc, new Uint8Array(fs.readFileSync(dbFile)));
-      // Sauvegarde au démarrage (on garde les 15 dernières)
-      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-      fs.copyFileSync(dbFile, path.join(backupDir, `workspace-${stamp}.bin`));
-      const backups = fs.readdirSync(backupDir).filter((f) => f.endsWith(".bin")).sort();
-      for (const old of backups.slice(0, Math.max(0, backups.length - 15))) {
-        fs.unlinkSync(path.join(backupDir, old));
-      }
+      writeBackup(tryLoad(dbFile));
     } catch (e) {
-      log("Impossible de lire workspace.bin :", e);
+      // Fichier abîmé : on le met de côté et on repart de la sauvegarde la plus récente lisible
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const broken = path.join(dataDir, `workspace-illisible-${stamp}.bin`);
+      try {
+        fs.renameSync(dbFile, broken);
+      } catch {}
+      log("workspace.bin illisible, mis de côté :", broken, e && e.message);
+      for (const f of listBackups().reverse()) {
+        try {
+          tryLoad(path.join(backupDir, f));
+          log("Restauré depuis la sauvegarde", f);
+          fs.copyFileSync(path.join(backupDir, f), dbFile);
+          break;
+        } catch {}
+      }
     }
+  } else {
+    try {
+      lastBackup = fs.statSync(path.join(backupDir, listBackups().slice(-1)[0] || "x")).mtimeMs;
+    } catch {}
   }
+  let changedSinceBackup = false;
+  doc.on("update", () => (changedSinceBackup = true));
+  function backupNow() {
+    changedSinceBackup = false;
+    return writeBackup(Y.encodeStateAsUpdate(doc));
+  }
+  const backupTimer = setInterval(() => {
+    if (changedSinceBackup) {
+      try {
+        backupNow();
+      } catch (e) {
+        log("Sauvegarde automatique impossible :", e);
+      }
+    }
+  }, 6 * 60 * 60 * 1000);
 
   // --- Sauvegarde sur disque (écriture atomique, regroupée) ---
   let saveTimer = null;
@@ -289,13 +349,24 @@ function startServer({ dataDir, staticDir, updateDir, log = console.log }) {
         addresses: lanAddresses(),
         stop() {
           clearInterval(heartbeat);
+          clearInterval(backupTimer);
           if (saveTimer) saveNow();
+          if (changedSinceBackup) {
+            try {
+              backupNow();
+            } catch {}
+          }
           for (const ws of clients) ws.terminate();
           server.close();
         },
         flush() {
           if (saveTimer) saveNow();
         },
+        backupDir,
+        backupInfo() {
+          return { dir: backupDir, last: lastBackup, count: listBackups().length };
+        },
+        backupNow,
       });
     });
   });

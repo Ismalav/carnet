@@ -8,6 +8,18 @@ contextBridge.exposeInMainWorld("carnetDesktop", {
   installUpdate: () => ipcRenderer.invoke("carnet:install-update"),
   setReminders: (list, opts) => ipcRenderer.send("carnet:set-reminders", list, opts),
   testNotification: (opts) => ipcRenderer.send("carnet:test-notification", opts),
+  notifyNow: (data) => ipcRenderer.send("carnet:notify-now", data),
+  autoStart: () => ipcRenderer.invoke("carnet:autostart"),
+  setAutoStart: (on) => ipcRenderer.invoke("carnet:set-autostart", on),
+  backupInfo: () => ipcRenderer.invoke("carnet:backup-info"),
+  backupNow: () => ipcRenderer.invoke("carnet:backup-now"),
+  openBackups: () => ipcRenderer.send("carnet:open-backups"),
+  tracking: {
+    keys: () => ipcRenderer.invoke("carnet:tracking-keys"),
+    setKey: (which, value) => ipcRenderer.invoke("carnet:tracking-set-key", which, value),
+    test: (which) => ipcRenderer.invoke("carnet:tracking-test", which),
+    track: (parcel) => ipcRenderer.invoke("carnet:track", parcel),
+  },
   onShowPairing: (cb) => {
     ipcRenderer.removeAllListeners("carnet:show-pairing");
     ipcRenderer.on("carnet:show-pairing", () => cb());

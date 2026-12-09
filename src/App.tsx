@@ -8,6 +8,8 @@ import { CalendarPage } from "./components/CalendarPage";
 import { useReminderSync } from "./lib/reminders";
 import { listenDeepLinks } from "./lib/pairing";
 import { QuickReminderModal } from "./components/QuickReminder";
+import { ParcelsPage } from "./components/ParcelsPage";
+import { useParcelTracking } from "./lib/tracking";
 import {
   ancestors,
   childrenOf,
@@ -40,6 +42,7 @@ export function App() {
   const prefs = usePrefs();
   const dark = useIsDark();
   useReminderSync();
+  useParcelTracking();
   const mobile = useIsMobile();
   const { pages } = useWorkspace();
   const [modal, setModal] = useState<ModalKind>(null);
@@ -61,10 +64,13 @@ export function App() {
       setModal("quick");
     };
     window.addEventListener("carnet:open-quick", onQuick);
+    const onSettings = () => setModal("settings");
+    window.addEventListener("carnet:open-settings", onSettings);
     window.carnetDesktop?.onShowQuick?.(onQuick);
     return () => {
       window.removeEventListener("carnet:paired", onPaired);
       window.removeEventListener("carnet:open-quick", onQuick);
+      window.removeEventListener("carnet:open-settings", onSettings);
     };
   }, []);
 
@@ -91,8 +97,8 @@ export function App() {
 
   // Ouvre la dernière page consultée
   useEffect(() => {
-    if (route.view === "calendar") {
-      document.title = "Calendrier — Carnet";
+    if (route.view) {
+      document.title = (route.view === "calendar" ? "Calendrier" : "Colis") + " — Carnet";
       return;
     }
     if (route.pageId) {
@@ -161,6 +167,8 @@ export function App() {
         <div className="main-scroll">
           {route.view === "calendar" ? (
             <CalendarPage />
+          ) : route.view === "parcels" ? (
+            <ParcelsPage />
           ) : route.pageId ? (
             <PageView key={route.pageId} pageId={route.pageId} />
           ) : (
@@ -231,10 +239,10 @@ function Topbar({ pageId, view, openModal }: { pageId: string | null; view?: str
         </button>
       )}
       <nav className="crumbs">
-        {view === "calendar" && (
+        {view && (
           <span className="crumb">
-            <span>📅</span>
-            <span className="crumb-title">Calendrier</span>
+            <span>{view === "calendar" ? "📅" : "📦"}</span>
+            <span className="crumb-title">{view === "calendar" ? "Calendrier" : "Colis"}</span>
           </span>
         )}
         {shown.map((c, i) =>

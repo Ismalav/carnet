@@ -16,6 +16,7 @@ import { setPrefs, usePrefs, useIsMobile } from "../lib/prefs";
 import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Popover";
 import { SyncBadge } from "./SyncBadge";
+import { isDone, useParcels } from "../store/parcels";
 
 export type ModalKind = "search" | "settings" | "trash" | "quick" | { move: string } | null;
 
@@ -24,6 +25,7 @@ export function Sidebar({ openModal }: { openModal: (m: ModalKind) => void }) {
   const prefs = usePrefs();
   const mobile = useIsMobile();
   const route = useRoute();
+  const parcelsActive = useParcels().filter((p) => !isDone(p)).length;
   const roots = childrenOf(pages, null);
   const favorites = [...pages.values()]
     .filter((p) => p.favorite && !p.trashed)
@@ -83,6 +85,16 @@ export function Sidebar({ openModal }: { openModal: (m: ModalKind) => void }) {
           >
             <Icon name="clock" size={16} /> <span>Rappel rapide</span>
             <span className="kbd hide-mobile">Ctrl J</span>
+          </button>
+          <button
+            className={"side-item" + (route.view === "parcels" ? " active" : "")}
+            onClick={() => {
+              navigateView("parcels");
+              if (mobile) setPrefs({ sidebarOpen: false });
+            }}
+          >
+            <Icon name="package" size={16} /> <span>Colis</span>
+            {parcelsActive > 0 && <span className="side-count">{parcelsActive}</span>}
           </button>
           <button className="side-item" onClick={() => openModal("settings")}>
             <Icon name="settings" size={16} /> <span>Paramètres & synchro</span>

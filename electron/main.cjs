@@ -8,6 +8,7 @@ const fs = require("fs");
 const { spawn } = require("child_process");
 const { startServer, readUpdateInfo, compareVersions } = require("./server.cjs");
 const { setupNotifications } = require("./notifications.cjs");
+const { setupTracking } = require("./tracking.cjs");
 
 let win = null;
 let tray = null;
@@ -36,8 +37,9 @@ function showWindow() {
   win.focus();
 }
 
-function createWindow() {
+function createWindow(hidden = false) {
   win = new BrowserWindow({
+    show: !hidden,
     width: 1300,
     height: 850,
     minWidth: 420,
@@ -104,6 +106,7 @@ function createTray() {
       ...server.addresses.map((a) => ({ label: `Adresse : ${a}:${server.port}`, enabled: false })),
       { type: "separator" },
       { label: "Ouvrir le dossier des données", click: () => shell.openPath(server.dataDir) },
+      { label: "Ouvrir les sauvegardes automatiques", click: () => shell.openPath(server.backupDir) },
       { type: "separator" },
       {
         label: "Quitter (arrête la synchro)",
@@ -116,6 +119,45 @@ function createTray() {
   );
   tray.on("click", showWindow);
 }
+
+// ---------- Démarrage avec Windows ----------
+// Activé par défaut (une seule fois) : sans ça, après un redémarrage du PC, plus de synchro,
+// de rappels ni de suivi de colis tant que Carnet n'est pas ouvert à la main.
+const START_HIDDEN_ARG = "--au-demarrage";
+const launchedAtLogin = process.argv.includes(START_HIDDEN_ARG);
+function prefsFile() {
+  return path.join(app.getPath("userData"), "desktop.json");
+}
+function readDesktopPrefs() {
+  try {
+    return JSON.parse(fs.readFileSync(prefsFile(), "utf8"));
+  } catch {
+    return {};
+  }
+}
+function setAutoStart(on) {
+  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return false;
+  app.setLoginItemSettings({ openAtLogin: on, path: process.execPath, args: [START_HIDDEN_ARG] });
+  fs.writeFileSync(prefsFile(), JSON.stringify({ ...readDesktopPrefs(), autoStart: on, autoStartSet: true }));
+  return true;
+}
+function autoStartState() {
+  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return { available: false, on: false };
+  return { available: true, on: app.getLoginItemSettings({ path: process.execPath, args: [START_HIDDEN_ARG] }).openAtLogin };
+}
+ipcMain.handle("carnet:autostart", () => autoStartState());
+ipcMain.handle("carnet:set-autostart", (_e, on) => {
+  setAutoStart(!!on);
+  return autoStartState();
+});
+
+// ---------- Sauvegardes ----------
+ipcMain.handle("carnet:backup-info", () => server?.backupInfo());
+ipcMain.handle("carnet:backup-now", () => {
+  server?.backupNow();
+  return server?.backupInfo();
+});
+ipcMain.on("carnet:open-backups", () => server && shell.openPath(server.backupDir));
 
 ipcMain.on("carnet:server-info", (e) => {
   e.returnValue = server
@@ -187,12 +229,14 @@ app.whenReady().then(async () => {
     app.exit(1);
     return;
   }
-  createWindow();
+  createWindow(launchedAtLogin);
   createTray();
+  if (!readDesktopPrefs().autoStartSet) setAutoStart(true);
   // Raccourci utilisable depuis n'importe quelle application
   try {
     globalShortcut.register("CommandOrControl+Alt+R", showQuickReminder);
   } catch {}
+  setupTracking({ userDataDir: app.getPath("userData") });
   setupNotifications({
     userDataDir: app.getPath("userData"),
     openPage: (id) => {

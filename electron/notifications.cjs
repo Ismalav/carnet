@@ -123,6 +123,13 @@ function setupNotifications({ userDataDir, openPage }) {
     });
   });
 
+  // Alerte immédiate (ex. : colis en cours de livraison)
+  ipcMain.on("carnet:notify-now", (_e, d) => {
+    if (!d || !d.title) return;
+    const now = Date.now();
+    show({ key: "now:" + now, at: now, startAt: now, pageId: d.pageId || null, title: d.title, when: d.when || "", source: d.source || "Carnet", icon: d.icon || "🔔", sound: d.sound });
+  });
+
   ipcMain.on("notif:action", (e, action) => {
     const p = popups.find((x) => !x.win.isDestroyed() && x.win.webContents === e.sender);
     if (!p) return;

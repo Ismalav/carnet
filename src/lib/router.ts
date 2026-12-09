@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 // Navigation par hash : #/p/<id>, #/calendar  (+ ?peek=<id> pour l'aperçu d'une page)
-export type SpecialView = "calendar";
+export type SpecialView = "calendar" | "parcels";
 
 export interface Route {
   pageId: string | null;
@@ -13,7 +13,7 @@ function parse(): Route {
   const h = location.hash.replace(/^#\/?/, "");
   const [path, query] = h.split("?");
   const m = path.match(/^p\/([a-z0-9]+)/i);
-  const view: SpecialView | null = /^calendar/.test(path) ? "calendar" : null;
+  const view: SpecialView | null = /^calendar/.test(path) ? "calendar" : /^parcels/.test(path) ? "parcels" : null;
   const peek = new URLSearchParams(query || "").get("peek");
   return { pageId: m ? m[1] : null, view, peek };
 }

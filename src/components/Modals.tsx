@@ -26,6 +26,7 @@ import { APP_VERSION, checkForUpdate, installUpdate, useUpdateState } from "../l
 import { ensureNativeSetup, testNotification } from "../lib/reminders";
 import { applyPairing, pairingUrl } from "../lib/pairing";
 import { QrScanner } from "./QrScanner";
+import { trackingApi } from "../lib/tracking";
 
 // Scanner disponible sur le téléphone (ou un navigateur en https / localhost avec caméra)
 const canScan = !isDesktop && !!navigator.mediaDevices?.getUserMedia;
@@ -293,7 +294,11 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
         <p className="muted small">{getSnapshot().pages.size} pages au total.</p>
       </section>
 
+      <DesktopSection />
+
       <NotificationSection />
+
+      <TrackingSection />
 
       <VersionSection />
 
@@ -321,6 +326,166 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
         </ul>
       </section>
     </Modal>
+  );
+}
+
+function TrackingKey({ which, label, help, link, linkLabel, current, onChanged }: { which: "k17" | "laposte"; label: string; help: React.ReactNode; link: string; linkLabel: string; current: string; onChanged: () => void }) {
+  const [value, setValue] = useState("");
+  const [state, setState] = useState<{ ok: boolean; text: string } | null>(null);
+  const api = trackingApi()!;
+  const test = async () => {
+    setState({ ok: true, text: "Test…" });
+    const r = await api.test(which);
+    setState(r.ok ? { ok: true, text: "✓ Clé valide" + (r.info ? ` — ${r.info}` : "") } : { ok: false, text: "✗ " + (r.error || "Erreur") });
+  };
+  return (
+    <div className="tracking-key">
+      <div className="tracking-key-head">
+        <b>{label}</b> {current ? <span className="ok small">enregistrée ({current})</span> : <span className="muted small">non configurée</span>}
+      </div>
+      <p className="muted small">
+        {help}{" "}
+        <a href={link} target="_blank" rel="noreferrer">
+          {linkLabel}
+        </a>
+      </p>
+      <div className="date-row">
+        <input className="input mono" type="password" placeholder={current ? "Remplacer la clé…" : "Colle ta clé ici"} value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" spellCheck={false} />
+        <button
+          className="btn"
+          disabled={!value.trim()}
+          onClick={async () => {
+            await api.setKey(which, value.trim());
+            setValue("");
+            onChanged();
+            window.dispatchEvent(new Event("carnet:tracking-keys"));
+            test();
+          }}
+        >
+          Enregistrer
+        </button>
+        {current && (
+          <>
+            <button className="btn" onClick={test}>
+              Tester
+            </button>
+            <button
+              className="btn-text"
+              onClick={async () => {
+                await api.setKey(which, "");
+                setState(null);
+                onChanged();
+                window.dispatchEvent(new Event("carnet:tracking-keys"));
+              }}
+            >
+              Retirer
+            </button>
+          </>
+        )}
+      </div>
+      {state && <p className={state.ok ? "ok small" : "err small"}>{state.text}</p>}
+    </div>
+  );
+}
+
+function TrackingSection() {
+  const [keys, setKeys] = useState<{ k17: string; laposte: string } | null>(null);
+  const load = () => trackingApi()?.keys().then(setKeys);
+  useEffect(() => {
+    load();
+  }, []);
+  if (!isDesktop && !isNative) return null;
+  return (
+    <section className="settings-section">
+      <h3>Suivi de colis</h3>
+      {!isDesktop || !keys ? (
+        <p className="muted">Le suivi des colis est fait par ton PC : les clés se règlent dans Carnet sur le PC (Paramètres › Suivi de colis).</p>
+      ) : (
+        <>
+          <p className="muted">
+            Ton PC vérifie tes colis régulièrement. Dès qu'une date de livraison est connue, elle est ajoutée au calendrier avec un rappel. Ajoute au moins une clé
+            (gratuite) :
+          </p>
+          <TrackingKey
+            which="k17"
+            label="17TRACK — tous les transporteurs"
+            help={<>Colissimo, Chronopost, Mondial Relay, DPD, GLS, UPS, DHL, AliExpress… 200 numéros offerts à l'inscription. Crée un compte puis copie la « Security Key » (Settings).</>}
+            link="https://api.17track.net/"
+            linkLabel="Créer un compte 17TRACK"
+            current={keys.k17}
+            onChanged={load}
+          />
+          <TrackingKey
+            which="laposte"
+            label="La Poste — Colissimo, Chronopost, lettre suivie"
+            help={<>Sans limite de numéros, mais <b>réservé aux comptes Pro</b> (n° SIRET d'entreprise). Pour un particulier, 17TRACK suffit : il suit aussi La Poste et Colissimo.</>}
+            link="https://developer.laposte.fr/"
+            linkLabel="Créer un compte La Poste"
+            current={keys.laposte}
+            onChanged={load}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
+type DesktopExtras = {
+  autoStart?: () => Promise<{ available: boolean; on: boolean }>;
+  setAutoStart?: (on: boolean) => Promise<{ available: boolean; on: boolean }>;
+  backupInfo?: () => Promise<{ dir: string; last: number | null; count: number } | null>;
+  backupNow?: () => Promise<{ dir: string; last: number | null; count: number } | null>;
+  openBackups?: () => void;
+};
+
+/** PC : démarrage avec Windows et sauvegardes automatiques */
+function DesktopSection() {
+  const api = window.carnetDesktop as unknown as DesktopExtras | undefined;
+  const [auto, setAuto] = useState<{ available: boolean; on: boolean } | null>(null);
+  const [bk, setBk] = useState<{ last: number | null; count: number } | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    api?.autoStart?.().then(setAuto).catch(() => {});
+    api?.backupInfo?.()
+      .then((b) => b && setBk(b))
+      .catch(() => {});
+  }, []);
+  if (!isDesktop || !api?.backupInfo) return null;
+  return (
+    <section className="settings-section">
+      <h3>Ordinateur</h3>
+      {auto?.available && (
+        <>
+          <label className="row-check">
+            <input type="checkbox" checked={auto.on} onChange={async (e) => setAuto((await api.setAutoStart?.(e.target.checked)) ?? null)} /> Lancer Carnet au démarrage de
+            Windows (discrètement, dans la barre des tâches)
+          </label>
+          <p className="muted small">Recommandé : sans ça, après un redémarrage du PC, le téléphone ne se synchronise plus et les rappels et le suivi des colis s'arrêtent tant que Carnet n'est pas ouvert.</p>
+        </>
+      )}
+      <p>
+        Sauvegardes automatiques : <b>{bk?.count ?? 0}</b>
+        {bk?.last ? <> · dernière {fmtDateTime(bk.last)}</> : null}
+      </p>
+      <p className="muted small">Une copie de tout l'espace est faite au démarrage, toutes les 6 h en cas de changement et à la fermeture (20 dernières + une par jour sur 30 jours). Si le fichier principal est un jour abîmé, Carnet repart tout seul de la dernière sauvegarde.</p>
+      <div className="row-actions">
+        <button
+          className="btn"
+          disabled={saving}
+          onClick={async () => {
+            setSaving(true);
+            const b = await api.backupNow?.();
+            if (b) setBk(b);
+            setSaving(false);
+          }}
+        >
+          {saving ? "Sauvegarde…" : "Sauvegarder maintenant"}
+        </button>
+        <button className="btn" onClick={() => api.openBackups?.()}>
+          Ouvrir le dossier des sauvegardes
+        </button>
+      </div>
+    </section>
   );
 }
 

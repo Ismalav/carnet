@@ -14,6 +14,10 @@ const run = (cmd, opts = {}) => {
   execSync(cmd, { stdio: "inherit", cwd: ROOT, ...opts });
 };
 
+// 0. Vérifications : on ne publie pas une version cassée
+run("npx tsc --noEmit");
+run("npx vitest run");
+
 // 1. Nouveau numéro de version
 const pkgFile = path.join(ROOT, "package.json");
 const pkg = JSON.parse(fs.readFileSync(pkgFile, "utf8"));
